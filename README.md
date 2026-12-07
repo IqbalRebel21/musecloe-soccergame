@@ -55,7 +55,7 @@ game/
     main.js             # boot, fixed-step loop, screens
 main.ts                 # hand-in program (writes /output + dossier.json)
 vendor/makefun-game.ts  # kit library, unchanged
-screenshots/            # 4 real renders of the game's own code
+screenshots/           # 4 real renders of the game's own code
 ```
 
 ## Screenshots
