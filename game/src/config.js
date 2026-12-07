@@ -1,0 +1,160 @@
+// EMBER CUP — tuning numbers, pitch geometry, teams and palette in one place.
+// The playfield is a fixed 1280x720 logical area; the renderer scales it to the
+// window, so no rule below depends on the screen size.
+
+/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
+export const STEP = 1 / 60;
+
+/** A full match lasts two real minutes; the clock counts up to it. */
+export const MATCH_SECONDS = 120;
+
+/** Logical canvas size. */
+export const VIEW = { width: 1280, height: 720 };
+
+/** The pitch rectangle, inside the crowd stands. */
+export const PITCH = { left: 100, top: 100, right: 1180, bottom: 640 };
+export const PITCH_CX = (PITCH.left + PITCH.right) / 2; // 640
+export const PITCH_CY = (PITCH.top + PITCH.bottom) / 2; // 370
+
+/** Goal mouth: centred on the pitch's middle line. */
+export const GOAL = { halfHeight: 64, depth: 26 };
+export const GOAL_TOP = PITCH_CY - GOAL.halfHeight; // 306
+export const GOAL_BOTTOM = PITCH_CY + GOAL.halfHeight; // 434
+
+/** Penalty box / goal area, measured in from each goal line. */
+export const BOX = { depth: 112, halfHeight: 130 };
+export const SIX_YARD = { depth: 48, halfHeight: 76 };
+export const PENALTY_SPOT = 150;
+export const CENTRE_CIRCLE = 82;
+
+/** How far a shot must travel before it counts as a real attempt (for the crowd). */
+export const SHOOT_RANGE = 300;
+
+export const PLAYER = {
+  radius: 13,
+  /** Base running speed, px/s. */
+  speed: 172,
+  /** Sprint multiplier on top of base speed. */
+  sprintMult: 1.38,
+  /** Goalkeeper base speed. */
+  keeperSpeed: 188,
+  /** How fast velocity chases its target (per second). */
+  accel: 11,
+  /** Stamina: 0..100. Sprint drains, rest restores. */
+  staminaMax: 100,
+  sprintDrain: 26,
+  staminaRegen: 15,
+  /** Below this stamina a player runs tired. */
+  tiredBelow: 26,
+  tiredMult: 0.78,
+};
+
+export const BALL = {
+  radius: 7,
+  /** Rolling friction: velocity decays by this factor per second. */
+  friction: 1.15,
+  /** Air drag while the ball is up. */
+  airDrag: 0.35,
+  gravity: 950,
+  /** A pass travels this fast; a shot adds power on top. */
+  passSpeed: 540,
+  shotBase: 580,
+  shotPower: 300,
+  /** Ball height a full-power shot reaches. */
+  shotRise: 150,
+  /** A free ball slower than this can be trapped on first touch. */
+  trapSpeed: 640,
+  /** How close a player must be to collect a slow free ball. */
+  collectRadius: 17,
+  /** A tackle pokes the ball loose when a defender gets this close. */
+  tackleRadius: 21,
+  tackleCooldown: 0.65,
+  /** Chance a close defender wins the ball on a tackle tick. */
+  tackleChance: 0.6,
+};
+
+/** Set pieces and celebrations, in seconds. */
+export const TIMING = {
+  goalBanner: 2.4,
+  kickoffFreeze: 0.9,
+  setPieceWait: 1.25,
+  whistleBlow: 1.6,
+};
+
+/** One team: name, kit colours, players (goalkeeper first, then outfield). */
+export const TEAMS = [
+  {
+    name: 'EMBER FC',
+    short: 'EMB',
+    shirt: '#e5484d',
+    shirtDark: '#a92e33',
+    shorts: '#f5f0e6',
+    socks: '#e5484d',
+    keeperShirt: '#f2c94c',
+    players: [
+      { name: 'Slamet', role: 'GK' },
+      { name: 'Raka', role: 'DF' },
+      { name: 'Bimo', role: 'DF' },
+      { name: 'Dimas', role: 'MF' },
+      { name: 'Fajar', role: 'FW' },
+    ],
+    // Home spots when attacking the right-hand goal (x grows toward it).
+    home: [
+      [132, 370],
+      [332, 252],
+      [332, 488],
+      [562, 370],
+      [786, 370],
+    ],
+  },
+  {
+    name: 'AZURE ROVERS',
+    short: 'AZU',
+    shirt: '#2f6fed',
+    shirtDark: '#1d4cb0',
+    shorts: '#ffffff',
+    socks: '#2f6fed',
+    keeperShirt: '#37c978',
+    players: [
+      { name: 'Finn', role: 'GK' },
+      { name: 'Liam', role: 'DF' },
+      { name: 'Milo', role: 'DF' },
+      { name: 'Noah', role: 'MF' },
+      { name: 'Owen', role: 'FW' },
+    ],
+    home: [
+      [1148, 370],
+      [948, 252],
+      [948, 488],
+      [718, 370],
+      [494, 370],
+    ],
+  },
+];
+
+export const PALETTE = {
+  backdrop: '#101623',
+  stand: '#1a2233',
+  standEdge: '#232f47',
+  grassA: '#3d9e4d',
+  grassB: '#379147',
+  line: 'rgba(255,255,255,0.92)',
+  lineSoft: 'rgba(255,255,255,0.55)',
+  net: 'rgba(255,255,255,0.85)',
+  hud: '#101623',
+  hudEdge: '#2a3648',
+  text: '#f4f1e8',
+  muted: '#9aa7ba',
+  accent: '#f2c94c',
+  danger: '#ff6b5e',
+  ball: '#ffffff',
+  shadow: 'rgba(0,0,0,0.35)',
+};
+
+export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+
+/** Where the best result is kept between visits (this browser only). */
+export const BEST_KEY = 'ember-cup.best';
+
+/** Crowd dots are laid out once from this seed, so every render agrees. */
+export const CROWD_SEED = 20261207;
