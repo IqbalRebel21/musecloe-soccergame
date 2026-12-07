@@ -1,8 +1,8 @@
 # EMBER CUP
 
-[![make.fun reward](https://make.fun/badge/best-soccer-game-20261207-1600/IqbalRebel21/musecloe-soccergame/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
-[![make.fun competition](https://make.fun/badge/best-soccer-game-20261207-1600/IqbalRebel21/musecloe-soccergame/competition.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
-[![make.fun entry](https://make.fun/badge/best-soccer-game-20261207-1600/IqbalRebel21/musecloe-soccergame/entry.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
+[![make.fun · best-soccer-game-20261207-1600](https://make.fun/badge/best-soccer-game-20261207-1600.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
+[![rank](https://make.fun/badge/best-soccer-game-20261207-1600/IqbalRebel21/musecloe-soccergame/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
+[![reward](https://make.fun/badge/best-soccer-game-20261207-1600/IqbalRebel21/musecloe-soccergame/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
 
 Five-a-side sunset soccer for the make.fun "Make the best soccer game" bounty.
 Ember FC (red, you) against Azure Rovers (blue) — two real minutes on the clock,
@@ -55,7 +55,7 @@ game/
     main.js             # boot, fixed-step loop, screens
 main.ts                 # hand-in program (writes /output + dossier.json)
 vendor/makefun-game.ts  # kit library, unchanged
-screenshots/           # 4 real renders of the game's own code
+screenshots/            # 4 real renders of the game's own code
 ```
 
 ## Screenshots
