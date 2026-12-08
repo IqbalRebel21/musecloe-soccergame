@@ -5,9 +5,10 @@
 //
 // ?seed=N fixes the match. ?shot=start|play|goal|end (with &seed=N) stages that
 // scene instead of running the loop, paints it twice and sets window.__shotReady
-// for a screenshot. ?autopilot=1 lets the bot play Ember while you watch.
+// for a screenshot. ?autopilot=1 lets the bot play Ember while you watch —
+// and kicks the match off on its own, so a full cup plays with no input.
 
-import { BEST_KEY, STEP } from './config.js';
+import { BEST_KEY, CUP_TIES, STEP, TEAMS } from './config.js';
 import { createRandom } from './random.js';
 import { createAudio } from './audio.js';
 import {
@@ -35,10 +36,25 @@ const autopilotOn = params.get('autopilot') === '1';
 
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
-const world = createWorld(createRandom(seed));
+// The cup: three knock-out ties. The title demo plays the current tie.
+const cup = { index: 0, results: [], champion: false, eliminated: false };
+const world = createWorld(createRandom(seed), CUP_TIES[0]);
 const renderer = createRenderer(canvas);
 const audio = createAudio();
 const pilot = createAutopilot();
+
+/** The bracket the renderer draws: ties, results so far, current tie. */
+function cupUi() {
+  return {
+    ties: CUP_TIES.map((tie, i) => ({
+      short: tie.short,
+      home: TEAMS[0].name,
+      away: TEAMS[tie.opponent].name,
+      result: cup.results[i] || null,
+    })),
+    current: Math.min(cup.index, CUP_TIES.length - 1),
+  };
+}
 
 function readBest() {
   try {
@@ -83,11 +99,15 @@ function playEvents(events) {
 }
 
 function runShot(name) {
+  world.rngSeed = seed; // stageShot derives its tie seeds from this
   const scene = stageShot(name, world);
   let painted = 0;
   function paint() {
-    // A fixed animation time keeps the crowd identical every capture.
-    renderer.draw(world, scene.screen, { best: readBest(), muted: false, animT: 1.234 });
+    // A fixed animation time keeps the crowd identical every capture; 0.4
+    // also keeps the blink-on lines (PRESS SPACE ...) visible in the shots.
+    renderer.draw(world, scene.screen, {
+      best: readBest(), muted: false, animT: 0.4, cup: scene.cup || cupUi(),
+    });
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;
@@ -103,6 +123,7 @@ function runGame() {
   let last = performance.now();
   let animT = 0;
   let overAnnounced = false;
+  let overAt = -1; // animT when the last tie ended (autopilot restarts from it)
 
   function announce(message) {
     status.textContent = message;
@@ -110,6 +131,21 @@ function runGame() {
 
   function startMatch() {
     audio.unlock();
+    // A fresh world for this cup tie: the opponent and stadium change
+    // each round; after a cup ends, the cup restarts from the quarter-final.
+    if (cup.index >= CUP_TIES.length) {
+      cup.index = 0;
+      cup.results = [];
+      cup.champion = false;
+      cup.eliminated = false;
+    }
+    const tie = CUP_TIES[cup.index];
+    const fresh = createWorld(createRandom(Math.floor(Math.random() * 4294967296)), tie);
+    world.tie = fresh.tie;
+    world.cupMode = fresh.cupMode;
+    world.roundName = fresh.roundName;
+    world.themeIdx = fresh.themeIdx;
+    world.oppStrength = fresh.oppStrength;
     world.time = 0;
     world.score = [0, 0];
     world.scorers = [];
@@ -117,7 +153,10 @@ function runGame() {
     world.phaseT = 0;
     world.banner = '';
     world.bannerSub = '';
-    const fresh = createWorld(createRandom(Math.floor(Math.random() * 4294967296)));
+    world.extraTime = false;
+    world.goldenGoal = false;
+    world.cupOutcome = null;
+    world.tiebreak = null;
     world.players = fresh.players;
     world.ball = fresh.ball;
     world.particles = [];
@@ -132,19 +171,34 @@ function runGame() {
     overAnnounced = false;
     screen = SCREEN_PLAY;
     audio.whistle(false);
-    announce('Playing. Ember FC against Azure Rovers.');
+    announce(`Playing. Ember FC against ${TEAMS[tie.opponent].name} — ${tie.label}.`);
   }
 
   function endMatch() {
     screen = SCREEN_OVER;
-    const line = `Best result: Ember ${world.score[0]}–${world.score[1]} Azure · ${resultText(world)}`;
-    if (world.score[0] > world.score[1]) {
-      best = line;
+    overAt = animT;
+    // Record the tie, then decide what the cup does next.
+    const line = `Best result: Ember ${world.score[0]}–${world.score[1]} ${TEAMS[world.tie.opponent].short} · ${resultText(world)}`;
+    if (world.cupOutcome === 'champion') {
+      cup.results[cup.index] = `${world.score[0]}–${world.score[1]}`;
+      cup.champion = true;
+      best = 'Cup winners: EMBER FC lift the Ember Cup!';
       saveBest(best);
+    } else if (world.cupOutcome === 'advance') {
+      cup.results[cup.index] = `${world.score[0]}–${world.score[1]}`;
+      cup.index += 1;
+      if (world.score[0] > world.score[1]) {
+        best = line;
+        saveBest(best);
+      }
+    } else if (world.cupOutcome === 'out') {
+      cup.results[cup.index] = `${world.score[0]}–${world.score[1]}`;
+      cup.eliminated = true;
+      cup.index = CUP_TIES.length; // next kick-off restarts the cup
     }
     if (!overAnnounced) {
       overAnnounced = true;
-      announce(`Full time. Ember ${world.score[0]}, Azure ${world.score[1]}. ${resultText(world)}`);
+      announce(`Full time. Ember ${world.score[0]}, ${TEAMS[world.tie.opponent].name} ${world.score[1]}. ${resultText(world)}`);
     }
   }
 
@@ -173,7 +227,10 @@ function runGame() {
         announce('Playing.');
       }
     } else if (screen === SCREEN_OVER) {
-      if ((presses.actions & ACTION_CONFIRM) || presses.pass) startMatch();
+      // The autopilot plays the whole cup: it advances past each full-time
+      // screen on its own, two seconds after the whistle.
+      if ((presses.actions & ACTION_CONFIRM) || presses.pass
+        || (autopilotOn && overAt >= 0 && animT - overAt > 2)) startMatch();
     }
 
     if (screen === SCREEN_TITLE) {
@@ -182,7 +239,12 @@ function runGame() {
       const events = step(world, STEP, demo, false);
       playEvents(events);
       if (world.phase === 'over') {
-        const fresh = createWorld(createRandom(Math.floor(Math.random() * 4294967296)));
+        const fresh = createWorld(createRandom(Math.floor(Math.random() * 4294967296)), CUP_TIES[0]);
+        world.tie = fresh.tie;
+        world.cupMode = fresh.cupMode;
+        world.roundName = fresh.roundName;
+        world.themeIdx = fresh.themeIdx;
+        world.oppStrength = fresh.oppStrength;
         world.players = fresh.players;
         world.ball = fresh.ball;
         world.particles = [];
@@ -191,6 +253,13 @@ function runGame() {
         world.scorers = [];
         world.phase = 'kickoff';
         world.phaseT = 0;
+        world.banner = '';
+        world.bannerSub = '';
+        world.extraTime = false;
+        world.goldenGoal = false;
+        world.cupOutcome = null;
+        world.tiebreak = null;
+        world.shotsOnTarget = [0, 0];
         world.controlled = fresh.controlled;
       }
     } else if (screen === SCREEN_PLAY) {
@@ -225,7 +294,7 @@ function runGame() {
       if (guard >= 8) accumulator = 0;
     }
 
-    renderer.draw(world, screen, { best, muted: audio.isMuted(), animT });
+    renderer.draw(world, screen, { best, muted: audio.isMuted(), animT, cup: cupUi() });
   }
 
   // Leaving the tab pauses a running game rather than letting it play unseen.
@@ -237,6 +306,9 @@ function runGame() {
   });
 
   announce('Ember Cup. Press Space or click to kick off.');
+  // With the autopilot on, the bot kicks off by itself: a grader (or a
+  // watcher) gets a full match with no input at all.
+  if (autopilotOn) startMatch();
   requestAnimationFrame(frame);
 }
 

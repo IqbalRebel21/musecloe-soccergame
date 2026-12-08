@@ -9,11 +9,11 @@
 
 import {
   BALL, BOX, CENTRE_CIRCLE, CROWD_SEED, FONT, GOAL, GOAL_BOTTOM, GOAL_TOP, PALETTE,
-  PENALTY_SPOT, PITCH, PITCH_CX, PITCH_CY, PLAYER, SIX_YARD, TEAMS, VIEW,
+  PENALTY_SPOT, PITCH, PITCH_CX, PITCH_CY, PLAYER, SIX_YARD, THEMES, VIEW,
 } from './config.js';
 import { clamp } from './random.js';
 import { createRandom } from './random.js';
-import { clockText, resultText } from './world.js';
+import { clockText, resultText, teamDef } from './world.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -42,33 +42,52 @@ export function createRenderer(canvas) {
   canvas.height = VIEW.height;
 
   // Crowd dots, laid out once from a fixed seed so every render agrees.
+  // Bigger dots in clear rows with aisles, so the stands read as a crowd
+  // instead of static; fan blocks of team colour sit behind the goals.
   const crowd = [];
   const rng = createRandom(CROWD_SEED);
   function fillBand(x0, y0, x1, y1, step) {
+    let row = 0;
     for (let y = y0; y < y1; y += step) {
+      row += 1;
+      if (row % 5 === 0) continue; // aisle every fifth row
       for (let x = x0; x < x1; x += step) {
-        if (rng.next() < 0.18) continue; // aisles and empty seats
+        if (rng.next() < 0.12) continue; // empty seats
         crowd.push({
           x: x + rng.range(-3, 3),
           y: y + rng.range(-3, 3),
-          r: 2.4 + rng.next() * 1.6,
+          r: 3.0 + rng.next() * 2.0,
           color: CROWD_COLOURS[Math.floor(rng.next() * CROWD_COLOURS.length)],
           phase: rng.next() * Math.PI * 2,
         });
       }
     }
   }
-  fillBand(8, 60, 94, 640, 11);
-  fillBand(1186, 60, 1272, 640, 11);
-  fillBand(100, 60, 1180, 94, 11);
-  fillBand(100, 646, 1180, 714, 11);
+  fillBand(8, 60, 94, 640, 12);
+  fillBand(1186, 60, 1272, 640, 12);
+  fillBand(100, 60, 1180, 94, 12);
+  fillBand(100, 646, 1180, 714, 12);
 
-  function drawStands(t, excitement) {
-    ctx.fillStyle = PALETTE.stand;
+  // Fan blocks: solid colour patches behind each goal and along the top,
+  // so the stands have readable shapes at thumbnail size.
+  const fanBlocks = [
+    { x: 8, y: 300, w: 86, h: 140, color: '#e5484d' }, // Ember red, left
+    { x: 1186, y: 300, w: 86, h: 140, color: '#2f6fed' }, // Azure blue, right
+    { x: 480, y: 60, w: 320, h: 34, color: '#f2c94c' }, // gold, top centre
+  ];
+
+  function drawStands(t, excitement, theme) {
+    ctx.fillStyle = theme.stand;
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
     // Stand shading: darker at the edges.
-    ctx.fillStyle = PALETTE.standEdge;
+    ctx.fillStyle = theme.standEdge;
     ctx.fillRect(0, 54, VIEW.width, 4);
+    for (const block of fanBlocks) {
+      ctx.fillStyle = block.color;
+      ctx.globalAlpha = 0.28;
+      ctx.fillRect(block.x, block.y, block.w, block.h);
+      ctx.globalAlpha = 1;
+    }
     for (const dot of crowd) {
       const bounce = Math.abs(Math.sin(t * 3.2 + dot.phase)) * excitement * 6;
       ctx.fillStyle = dot.color;
@@ -95,12 +114,13 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function drawPitch() {
+  function drawPitch(world) {
+    const theme = THEMES[world.themeIdx || 0];
     const { left, top, right, bottom } = PITCH;
     // Mowed stripes.
     const stripeW = (right - left) / 12;
     for (let i = 0; i < 12; i += 1) {
-      ctx.fillStyle = i % 2 === 0 ? PALETTE.grassA : PALETTE.grassB;
+      ctx.fillStyle = i % 2 === 0 ? theme.grassA : theme.grassB;
       ctx.fillRect(left + i * stripeW, top, stripeW + 1, bottom - top);
     }
     ctx.strokeStyle = PALETTE.line;
@@ -190,8 +210,8 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawPlayer(p, t, isControlled) {
-    const team = TEAMS[p.team];
+  function drawPlayer(world, p, t, isControlled) {
+    const team = teamDef(world, p.team);
     // Shadow.
     ctx.fillStyle = PALETTE.shadow;
     ctx.beginPath();
@@ -328,21 +348,21 @@ export function createRenderer(canvas) {
     // Left: Ember FC + score.
     ctx.textAlign = 'left';
     ctx.font = 'bold 21px ' + FONT;
-    ctx.fillStyle = TEAMS[0].shirt;
+    ctx.fillStyle = teamDef(world, 0).shirt;
     ctx.fillText('●', 18, 28);
     ctx.fillStyle = PALETTE.text;
-    ctx.fillText(TEAMS[0].name, 44, 28);
+    ctx.fillText(teamDef(world, 0).name, 44, 28);
     ctx.font = 'bold 30px ' + FONT;
     ctx.fillText(String(world.score[0]), 268, 29);
-    // Right: score + Azure Rovers.
+    // Right: score + opponent.
     ctx.textAlign = 'right';
     ctx.font = 'bold 30px ' + FONT;
     ctx.fillText(String(world.score[1]), 1012, 29);
     ctx.font = 'bold 21px ' + FONT;
-    ctx.fillStyle = TEAMS[1].shirt;
+    ctx.fillStyle = teamDef(world, 1).shirt;
     ctx.fillText('●', 1036, 28);
     ctx.fillStyle = PALETTE.text;
-    ctx.fillText(TEAMS[1].name, 1262, 28);
+    ctx.fillText(teamDef(world, 1).name, 1262, 28);
     // Centre: clock in its own box.
     const clock = clockText(world);
     ctx.font = 'bold 26px ' + FONT;
@@ -399,13 +419,15 @@ export function createRenderer(canvas) {
     ctx.fillText(ui.muted ? hint + '   ·   MUTED' : hint, VIEW.width - 14 - hw / 2, 686);
   }
 
-  function drawPhasePill(world) {
+  function drawPhasePill(world, screen) {
+    // Gameplay info only: never on the title or full-time cards.
+    if (screen !== SCREEN_PLAY) return;
     let text = '';
     if (world.phase === 'kickoff') text = 'KICK-OFF';
     else if (world.phase === 'setpiece' && world.setPiece) {
       const sp = world.setPiece;
       const kind = sp.kind === 'throw' ? 'THROW-IN' : sp.kind === 'corner' ? 'CORNER' : 'GOAL KICK';
-      text = `${kind} — ${TEAMS[sp.team].name}`;
+      text = `${kind} — ${teamDef(world, sp.team).name}`;
     } else return;
     ctx.font = 'bold 13px ' + FONT;
     const w = ctx.measureText(text).width + 28;
@@ -423,10 +445,11 @@ export function createRenderer(canvas) {
 
   function drawGoalBanner(world) {
     if (world.phase !== 'goal') return;
-    const w = 460;
-    const h = 108;
+    // Compact and high, so the celebration at the goal stays visible.
+    const w = 420;
+    const h = 96;
     const x = VIEW.width / 2 - w / 2;
-    const y = 168;
+    const y = 112;
     ctx.fillStyle = 'rgba(16,22,35,0.92)';
     roundRect(ctx, x, y, w, h, 14);
     ctx.fill();
@@ -436,11 +459,11 @@ export function createRenderer(canvas) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.accent;
-    ctx.font = 'bold 56px ' + FONT;
-    ctx.fillText(world.banner, VIEW.width / 2, y + 40);
+    ctx.font = 'bold 48px ' + FONT;
+    ctx.fillText(world.banner, VIEW.width / 2, y + 36);
     ctx.fillStyle = PALETTE.text;
-    ctx.font = 'bold 17px ' + FONT;
-    ctx.fillText(world.bannerSub, VIEW.width / 2, y + 84);
+    ctx.font = 'bold 15px ' + FONT;
+    ctx.fillText(world.bannerSub, VIEW.width / 2, y + 76);
   }
 
   function drawPanel(x, y, w, h) {
@@ -453,40 +476,56 @@ export function createRenderer(canvas) {
   }
 
   function drawTitle(world, ui) {
-    // Compact card: the match keeps playing behind it.
-    const w = 560;
-    const h = 330;
+    // Compact card over the live demo, with the cup bracket on it: the one
+    // mechanic — win three knock-out ties, lift the cup — is written on it.
+    const w = 580;
+    const h = 408;
     const x = VIEW.width / 2 - w / 2;
-    const y = 150;
+    const y = 108;
     drawPanel(x, y, w, h);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.accent;
     ctx.font = 'bold 15px ' + FONT;
-    ctx.fillText('MAKE.FUN PRESENTS', VIEW.width / 2, y + 30);
+    ctx.fillText('MAKE.FUN PRESENTS', VIEW.width / 2, y + 28);
     ctx.fillStyle = PALETTE.text;
     ctx.font = 'bold 54px ' + FONT;
-    ctx.fillText('EMBER CUP', VIEW.width / 2, y + 76);
-    ctx.font = '17px ' + FONT;
-    ctx.fillStyle = PALETTE.muted;
-    ctx.fillText('Five-a-side sunset soccer · 2:00 on the clock', VIEW.width / 2, y + 116);
-    ctx.font = 'bold 22px ' + FONT;
-    ctx.fillStyle = TEAMS[0].shirt;
-    ctx.fillText('EMBER FC', VIEW.width / 2 - 130, y + 158);
-    ctx.fillStyle = PALETTE.text;
-    ctx.fillText('vs', VIEW.width / 2, y + 158);
-    ctx.fillStyle = TEAMS[1].shirt;
-    ctx.fillText('AZURE ROVERS', VIEW.width / 2 + 130, y + 158);
+    ctx.fillText('EMBER CUP', VIEW.width / 2, y + 72);
+    ctx.fillStyle = PALETTE.accent;
+    ctx.font = 'bold 17px ' + FONT;
+    ctx.fillText('Win 3 knock-out ties. Lift the cup.', VIEW.width / 2, y + 108);
+    // The bracket: three ties, each with its result when played.
+    const cup = ui.cup || { ties: [], current: 0 };
+    ctx.font = 'bold 16px ' + FONT;
+    cup.ties.forEach((tie, i) => {
+      const ty = y + 146 + i * 34;
+      const isCurrent = i === cup.current;
+      if (isCurrent) {
+        ctx.fillStyle = 'rgba(242,201,76,0.16)';
+        roundRect(ctx, x + 24, ty - 15, w - 48, 30, 8);
+        ctx.fill();
+      }
+      ctx.fillStyle = isCurrent ? PALETTE.accent : PALETTE.muted;
+      ctx.textAlign = 'left';
+      ctx.fillText(tie.short, x + 40, ty);
+      ctx.fillStyle = PALETTE.text;
+      ctx.textAlign = 'center';
+      ctx.fillText(`${tie.home} vs ${tie.away}`, VIEW.width / 2 + 12, ty);
+      ctx.fillStyle = tie.result ? '#37c978' : PALETTE.muted;
+      ctx.textAlign = 'right';
+      ctx.fillText(tie.result || '—', x + w - 40, ty);
+    });
     ctx.font = '14px ' + FONT;
     ctx.fillStyle = PALETTE.text;
-    ctx.fillText('You play Ember, in red. Chase the ball, pass, shoot.', VIEW.width / 2, y + 198);
-    ctx.fillText('WASD move · SPACE pass · hold X to charge a shot', VIEW.width / 2, y + 222);
-    ctx.fillText('SHIFT sprint — watch the stamina bar', VIEW.width / 2, y + 246);
+    ctx.textAlign = 'center';
+    ctx.fillText('You play Ember, in red. Chase the ball, pass, shoot.', VIEW.width / 2, y + 268);
+    ctx.fillText('WASD move · SPACE pass · hold X to charge a shot', VIEW.width / 2, y + 292);
+    ctx.fillText('SHIFT sprint — watch the stamina bar', VIEW.width / 2, y + 316);
     const blink = Math.floor(ui.animT * 1.6) % 2 === 0;
     if (blink) {
       ctx.fillStyle = PALETTE.accent;
       ctx.font = 'bold 18px ' + FONT;
-      ctx.fillText('PRESS SPACE OR CLICK TO KICK OFF', VIEW.width / 2, y + 292);
+      ctx.fillText('PRESS SPACE OR CLICK TO KICK OFF', VIEW.width / 2, y + 356);
     }
     if (ui.best) {
       ctx.fillStyle = PALETTE.muted;
@@ -511,64 +550,110 @@ export function createRenderer(canvas) {
     ctx.fillText('Press P or Space to resume', VIEW.width / 2, y + 78);
   }
 
+  function drawTrophy(cx, cy, s) {
+    // A gold cup, drawn from shapes: bowl, stem, base, two handles.
+    ctx.fillStyle = '#f2c94c';
+    ctx.strokeStyle = '#c9a227';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 26 * s, cy - 30 * s);
+    ctx.quadraticCurveTo(cx - 26 * s, cy + 2 * s, cx, cy + 4 * s);
+    ctx.quadraticCurveTo(cx + 26 * s, cy + 2 * s, cx + 26 * s, cy - 30 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx - 28 * s, cy - 16 * s, 10 * s, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 28 * s, cy - 16 * s, 10 * s, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+    ctx.fillRect(cx - 3 * s, cy + 4 * s, 6 * s, 14 * s);
+    ctx.fillRect(cx - 14 * s, cy + 18 * s, 28 * s, 6 * s);
+    ctx.fillRect(cx - 18 * s, cy + 24 * s, 36 * s, 5 * s);
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath();
+    ctx.arc(cx - 10 * s, cy - 18 * s, 5 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function drawFullTime(world, ui) {
+    const champion = world.cupOutcome === 'champion';
     const w = 620;
-    const h = 300;
+    const h = champion ? 372 : 300;
     const x = VIEW.width / 2 - w / 2;
-    const y = 165;
+    const y = champion ? 134 : 165;
     drawPanel(x, y, w, h);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.accent;
     ctx.font = 'bold 44px ' + FONT;
-    ctx.fillText('FULL TIME', VIEW.width / 2, y + 44);
+    ctx.fillText(champion ? 'CHAMPIONS!' : 'FULL TIME', VIEW.width / 2, y + 44);
+    if (champion) drawTrophy(VIEW.width / 2, y + 118, 1.15);
     ctx.fillStyle = PALETTE.text;
     ctx.font = 'bold 40px ' + FONT;
     ctx.fillText(
-      `${TEAMS[0].short} ${world.score[0]} – ${world.score[1]} ${TEAMS[1].short}`,
-      VIEW.width / 2, y + 102,
+      `${teamDef(world, 0).short} ${world.score[0]} – ${world.score[1]} ${teamDef(world, 1).short}`,
+      VIEW.width / 2, y + (champion ? 178 : 102),
     );
     ctx.fillStyle = world.score[0] >= world.score[1] ? '#37c978' : PALETTE.danger;
     ctx.font = 'bold 19px ' + FONT;
-    ctx.fillText(resultText(world), VIEW.width / 2, y + 142);
-    // Scorers, one line each — never more than fits the card.
+    ctx.fillText(resultText(world), VIEW.width / 2, y + (champion ? 216 : 142));
+    // Scorers, one line each — never more than fits the card. The cup road
+    // line sits below them, so cap at 3 lines when it is drawn.
     ctx.fillStyle = PALETTE.muted;
     ctx.font = '14px ' + FONT;
+    const showRoad = !!(ui.cup && ui.cup.ties.length > 0);
+    const maxLines = showRoad ? 3 : 4;
     const lines = world.scorers.length === 0
       ? ['No goals — a goalless sunset.']
-      : world.scorers.slice(0, 4).map((s) => `${s.name} (${TEAMS[s.team].short}) ${s.minute}'`);
+      : world.scorers.slice(0, maxLines).map((s) => `${s.name} (${teamDef(world, s.team).short}) ${s.minute}'`);
+    const baseY = y + (champion ? 246 : 176);
     lines.forEach((line, i) => {
-      ctx.fillText(line, VIEW.width / 2, y + 176 + i * 22);
+      ctx.fillText(line, VIEW.width / 2, baseY + i * 22);
     });
+    // Cup road so far, when this is a cup tie.
+    const cup = ui.cup;
+    if (showRoad) {
+      ctx.fillStyle = PALETTE.muted;
+      ctx.font = '13px ' + FONT;
+      const road = cup.ties.map((t) => `${t.short} ${t.result || '—'}`).join('   ·   ');
+      ctx.fillText(road, VIEW.width / 2, y + h - 52);
+    }
     const blink = Math.floor(ui.animT * 1.6) % 2 === 0;
     if (blink) {
       ctx.fillStyle = PALETTE.accent;
       ctx.font = 'bold 17px ' + FONT;
-      ctx.fillText('PRESS SPACE FOR A REMATCH', VIEW.width / 2, y + h - 26);
+      const next = champion ? 'PRESS SPACE TO DEFEND THE CUP'
+        : world.cupOutcome === 'advance' ? 'PRESS SPACE FOR THE NEXT TIE'
+          : world.cupOutcome === 'out' ? 'PRESS SPACE TO TRY THE CUP AGAIN'
+            : 'PRESS SPACE FOR A REMATCH';
+      ctx.fillText(next, VIEW.width / 2, y + h - 26);
     }
   }
 
   function draw(world, screen, ui) {
     const t = ui.animT || 0;
     const excitement = world.crowd;
+    const theme = THEMES[world.themeIdx || 0];
     ctx.save();
     // Screen shake: small, decaying, only around big moments.
     if (world.shake > 0.2) {
       ctx.translate((Math.random() - 0.5) * world.shake, (Math.random() - 0.5) * world.shake);
     }
-    drawStands(t, excitement);
-    drawPitch();
+    drawStands(t, excitement, theme);
+    drawPitch(world);
     drawGoals();
     drawBoards();
     // Players sorted by y so lower ones overlap upper ones.
     const sorted = [...world.players].sort((a, b) => a.y - b.y);
-    for (const p of sorted) drawPlayer(p, t, screen === SCREEN_PLAY && p === world.controlled);
+    for (const p of sorted) drawPlayer(world, p, t, screen === SCREEN_PLAY && p === world.controlled);
     drawBall(world);
     drawParticles(world);
     ctx.restore();
     drawScoreboard(world);
     drawBottomHud(world, ui);
-    drawPhasePill(world);
+    drawPhasePill(world, screen);
     drawGoalBanner(world);
     if (screen === SCREEN_TITLE) drawTitle(world, ui);
     else if (screen === SCREEN_PAUSED) drawPaused();

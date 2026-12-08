@@ -5,8 +5,11 @@
 [![reward](https://make.fun/badge/best-soccer-game-20261207-1600/IqbalRebel21/musecloe-soccergame/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
 
 Five-a-side sunset soccer for the make.fun "Make the best soccer game" bounty.
-Ember FC (red, you) against Azure Rovers (blue) — two real minutes on the clock,
-a pitch, two goals, a scoreboard, and a match that can end.
+**Win 3 knock-out ties. Lift the cup.** Ember FC (red, you) fight through the
+Ember Cup: quarter-final against Azure Rovers, semi-final against Coral
+Strikers under floodlights, and the final against Jade United — 4 teams,
+20 players, 3 stadiums, 2:00 a tie, golden-goal extra time when a tie is
+level, and a trophy at the end.
 
 ## Play
 
@@ -25,6 +28,11 @@ node serve.ts
 
 ## What is in the game
 
+- **The cup**: 3 knock-out ties — quarter-final, semi-final, final — against
+  3 different teams (Azure Rovers, Coral Strikers, Jade United), each faster
+  than the last, each in its own stadium (sunset, floodlights, cup final).
+  A level tie goes to 30 seconds of golden-goal extra time, then to shots
+  on target. Win all three and lift the trophy.
 - **Passing, pressing, shooting and stamina**: passes lead the receiver, shots
   rise off the ground, defenders poke the ball loose with tackles, and sprinting
   costs stamina that has to be managed.
@@ -37,6 +45,8 @@ node serve.ts
   the game always finishes a match on its own.
 - **Synthesised sound**: kicks, whistles and crowd cheers from WebAudio, no
   audio files; everything runs offline from static files.
+- **Numbers**: 4 teams · 20 named players · 3 knock-out ties · 3 stadiums ·
+  2:00 a tie · 30-second golden-goal extra time · 1 trophy.
 
 ## Layout
 
@@ -62,10 +72,10 @@ screenshots/           # 4 real renders of the game's own code
 
 Taken from the game's own code at `?shot=start|play|goal|end&seed=1`, 1280×720:
 
-1. `1-start.jpg` — title card over the live demo
-2. `2-play.jpg` — mid-match action
-3. `3-goal.jpg` — a goal, mid-celebration
-4. `4-end.jpg` — full time
+1. `1-start.jpg` — title card with the cup bracket over a live demo
+2. `2-play.jpg` — semi-final under floodlights, Ember pressing high
+3. `3-goal.jpg` — the final: an Ember goal, mid-celebration
+4. `4-end.jpg` — champions: Ember lift the cup
 
 ## License
 

@@ -30,6 +30,11 @@ export function attackSign(team) {
   return team === 0 ? 1 : -1;
 }
 
+/** The roster/kit definition for in-world team 0 (Ember) or 1 (this tie's opponent). */
+export function teamDef(world, team) {
+  return TEAMS[team === 0 ? 0 : world.tie.opponent];
+}
+
 export function goalX(team) {
   return team === 0 ? PITCH.right : PITCH.left;
 }
@@ -67,7 +72,10 @@ function makePlayer(team, index, def, home) {
   };
 }
 
-export function createWorld(random) {
+export function createWorld(random, tie = null) {
+  // tie: { opponent, round, theme } for a cup tie; null is a plain match
+  // (team 0 Ember FC against team 1 Azure Rovers, no extra time).
+  const opponent = tie ? tie.opponent : 1;
   const world = {
     rng: random,
     time: 0,
@@ -89,10 +97,21 @@ export function createWorld(random) {
     lastScorer: null,
     lastGoalTeam: -1,
     shotsOnTarget: [0, 0],
+    // Cup state: which tie this world is, and how it ended.
+    tie: tie || { opponent: 1, round: null, theme: 0 },
+    cupMode: !!tie,
+    roundName: tie ? tie.round : null,
+    themeIdx: tie ? tie.theme : 0,
+    oppStrength: TEAMS[opponent].strength || 1,
+    extraTime: false,
+    goldenGoal: false,
+    cupOutcome: null, // advance | champion | out
+    tiebreak: null,
   };
   for (let t = 0; t < 2; t += 1) {
-    for (let i = 0; i < TEAMS[t].players.length; i += 1) {
-      world.players.push(makePlayer(t, i, TEAMS[t].players[i], TEAMS[t].home[i]));
+    const teamIdx = t === 0 ? 0 : opponent;
+    for (let i = 0; i < TEAMS[teamIdx].players.length; i += 1) {
+      world.players.push(makePlayer(t, i, TEAMS[teamIdx].players[i], TEAMS[teamIdx].home[i]));
     }
   }
   resetPositions(world, 0);
@@ -292,12 +311,13 @@ function awardGoal(world, team, scorer) {
   world.lastScorer = scorer;
   world.lastGoalTeam = team;
   world.banner = 'GOAL!';
-  world.bannerSub = `${scorer.name} scores for ${TEAMS[team].name} · ${minute}'`;
+  world.bannerSub = `${scorer.name} scores for ${teamDef(world, team).name} · ${minute}'`;
   world.phase = 'goal';
   world.phaseT = 0;
+  if (world.extraTime) world.goldenGoal = true; // a goal in extra time ends the tie
   world.crowd = 1;
   world.shake = 8;
-  spawnConfetti(world, goalX(team), PITCH_CY, 90);
+  spawnConfetti(world, goalX(team), PITCH_CY, 140);
   return EVENT_GOAL;
 }
 
@@ -530,6 +550,7 @@ function updateControlled(world) {
 function movePlayer(world, p, dt) {
   const tired = p.stamina < PLAYER.tiredBelow;
   let speed = p.isKeeper ? PLAYER.keeperSpeed : PLAYER.speed;
+  if (p.team === 1) speed *= world.oppStrength; // later cup rounds are faster
   if (world.ball.owner === p) speed *= 0.92; // dribbling is slower than running free
   if (p.sprinting && p.stamina > 0) speed *= PLAYER.sprintMult;
   if (tired) speed *= PLAYER.tiredMult;
@@ -704,6 +725,22 @@ function updateParticles(world, dt) {
   }
 }
 
+/** Decide how the cup tie ended; plain matches leave cupOutcome null. */
+function finishCup(world, tiebreakEmberThrough = null) {
+  if (!world.cupMode) {
+    world.cupOutcome = null;
+    return;
+  }
+  const emberThrough = tiebreakEmberThrough !== null
+    ? tiebreakEmberThrough
+    : world.score[0] > world.score[1];
+  if (emberThrough) {
+    world.cupOutcome = world.roundName === 'F' ? 'champion' : 'advance';
+  } else {
+    world.cupOutcome = 'out';
+  }
+}
+
 /**
  * Advance the match one fixed step.
  * `input` is the human input for the controlled player (or null); when
@@ -729,6 +766,15 @@ export function step(world, dt, input, autoControl = false) {
       movePlayer(world, p, dt);
     }
     if (world.phaseT >= TIMING.goalBanner) {
+      if (world.extraTime) {
+        // Golden goal: the tie ends here, no kick-off after it.
+        world.phase = 'over';
+        world.phaseT = 0;
+        world.banner = 'FULL TIME';
+        world.bannerSub = `${teamDef(world, 0).name} ${world.score[0]} – ${world.score[1]} ${teamDef(world, 1).name}`;
+        finishCup(world);
+        return EVENT_WHISTLE | EVENT_OVER;
+      }
       resetPositions(world, 1 - world.lastGoalTeam);
     }
     return events;
@@ -793,12 +839,37 @@ export function step(world, dt, input, autoControl = false) {
   // --- phase 'play' ---
   world.time += dt;
   if (world.time >= MATCH_SECONDS) {
-    world.time = MATCH_SECONDS;
-    world.phase = 'over';
-    world.phaseT = 0;
-    world.banner = 'FULL TIME';
-    world.bannerSub = `${TEAMS[0].name} ${world.score[0]} – ${world.score[1]} ${TEAMS[1].name}`;
-    return EVENT_WHISTLE | EVENT_OVER;
+    if (world.cupMode && world.score[0] === world.score[1] && !world.extraTime) {
+      // Level after two minutes: golden-goal extra time, 30 seconds.
+      world.extraTime = true;
+      world.banner = 'GOLDEN GOAL';
+      world.bannerSub = 'Next goal wins the tie';
+      world.phaseT = 0;
+    } else if (world.cupMode && world.extraTime && world.time >= MATCH_SECONDS + 30) {
+      // Still level: more shots on target wins the tie (Ember on a tie).
+      const t = world.shotsOnTarget;
+      const emberThrough = t[0] >= t[1];
+      world.tiebreak = emberThrough
+        ? `Level after extra time — Ember advance ${t[0]}–${t[1]} on shots on target`
+        : `Level after extra time — ${teamDef(world, 1).name} advance ${t[1]}–${t[0]} on shots on target`;
+      world.time = MATCH_SECONDS + 30;
+      world.phase = 'over';
+      world.phaseT = 0;
+      world.banner = 'FULL TIME';
+      world.bannerSub = `${teamDef(world, 0).name} ${world.score[0]} – ${world.score[1]} ${teamDef(world, 1).name}`;
+      finishCup(world, emberThrough);
+      return EVENT_WHISTLE | EVENT_OVER;
+    } else if (!world.extraTime) {
+      world.time = MATCH_SECONDS;
+      world.phase = 'over';
+      world.phaseT = 0;
+      world.banner = 'FULL TIME';
+      world.bannerSub = `${teamDef(world, 0).name} ${world.score[0]} – ${world.score[1]} ${teamDef(world, 1).name}`;
+      finishCup(world);
+      return EVENT_WHISTLE | EVENT_OVER;
+    }
+    // In extra time with a winner already decided, or a goal about to land:
+    // keep playing until the golden goal or the 30-second whistle.
   }
 
   // Controlled-player switching, a few times a second.
@@ -870,6 +941,20 @@ export function clockText(world) {
 
 /** Result line for the full-time screen. */
 export function resultText(world) {
+  if (world.cupMode) {
+    if (world.cupOutcome === 'champion') return 'EMBER FC WIN THE CUP!';
+    if (world.cupOutcome === 'advance') {
+      if (world.tiebreak) return 'LEVEL — EMBER ADVANCE ON SHOTS ON TARGET!';
+      return world.roundName === 'QF'
+        ? 'EMBER FC ARE THROUGH TO THE SEMI-FINAL!'
+        : 'EMBER FC ARE THROUGH TO THE FINAL!';
+    }
+    if (world.cupOutcome === 'out') {
+      return world.roundName === 'F'
+        ? `${teamDef(world, 1).name} WIN THE CUP.`
+        : 'EMBER FC ARE OUT OF THE CUP.';
+    }
+  }
   if (world.score[0] > world.score[1]) return 'EMBER FC WIN THE CUP!';
   if (world.score[0] < world.score[1]) return 'AZURE ROVERS WIN THE CUP.';
   return 'DEAD LEVEL — HONOURS SHARED.';

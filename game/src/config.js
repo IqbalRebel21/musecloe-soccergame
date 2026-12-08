@@ -31,7 +31,7 @@ export const CENTRE_CIRCLE = 82;
 export const SHOOT_RANGE = 300;
 
 export const PLAYER = {
-  radius: 13,
+  radius: 16,
   /** Base running speed, px/s. */
   speed: 172,
   /** Sprint multiplier on top of base speed. */
@@ -50,7 +50,7 @@ export const PLAYER = {
 };
 
 export const BALL = {
-  radius: 7,
+  radius: 8.5,
   /** Rolling friction: velocity decays by this factor per second. */
   friction: 1.15,
   /** Air drag while the ball is up. */
@@ -65,9 +65,9 @@ export const BALL = {
   /** A free ball slower than this can be trapped on first touch. */
   trapSpeed: 640,
   /** How close a player must be to collect a slow free ball. */
-  collectRadius: 17,
+  collectRadius: 20,
   /** A tackle pokes the ball loose when a defender gets this close. */
-  tackleRadius: 21,
+  tackleRadius: 24,
   tackleCooldown: 0.65,
   /** Chance a close defender wins the ball on a tackle tick. */
   tackleChance: 0.6,
@@ -91,6 +91,7 @@ export const TEAMS = [
     shorts: '#f5f0e6',
     socks: '#e5484d',
     keeperShirt: '#f2c94c',
+    strength: 1.0,
     players: [
       { name: 'Slamet', role: 'GK' },
       { name: 'Raka', role: 'DF' },
@@ -115,6 +116,7 @@ export const TEAMS = [
     shorts: '#ffffff',
     socks: '#2f6fed',
     keeperShirt: '#37c978',
+    strength: 1.0,
     players: [
       { name: 'Finn', role: 'GK' },
       { name: 'Liam', role: 'DF' },
@@ -129,6 +131,83 @@ export const TEAMS = [
       [718, 370],
       [494, 370],
     ],
+  },
+  {
+    name: 'CORAL STRIKERS',
+    short: 'COR',
+    shirt: '#ff6b4a',
+    shirtDark: '#c7432a',
+    shorts: '#ffffff',
+    socks: '#ff6b4a',
+    keeperShirt: '#8a5cf6',
+    strength: 1.06,
+    players: [
+      { name: 'Rian', role: 'GK' },
+      { name: 'Arka', role: 'DF' },
+      { name: 'Sena', role: 'DF' },
+      { name: 'Gilang', role: 'MF' },
+      { name: 'Bara', role: 'FW' },
+    ],
+    home: [
+      [1148, 370],
+      [948, 252],
+      [948, 488],
+      [718, 370],
+      [494, 370],
+    ],
+  },
+  {
+    name: 'JADE UNITED',
+    short: 'JAD',
+    shirt: '#17a398',
+    shirtDark: '#0e6b64',
+    shorts: '#ffffff',
+    socks: '#17a398',
+    keeperShirt: '#ffb020',
+    strength: 1.12,
+    players: [
+      { name: 'Kenji', role: 'GK' },
+      { name: 'Hugo', role: 'DF' },
+      { name: 'Theo', role: 'DF' },
+      { name: 'Rafa', role: 'MF' },
+      { name: 'Leo', role: 'FW' },
+    ],
+    home: [
+      [1148, 370],
+      [948, 252],
+      [948, 488],
+      [718, 370],
+      [494, 370],
+    ],
+  },
+];
+
+/** The cup: three knock-out ties, each harder, each in its own stadium. */
+export const CUP_TIES = [
+  { label: 'QUARTER-FINAL', short: 'QF', round: 'QF', opponent: 1, theme: 0 },
+  { label: 'SEMI-FINAL', short: 'SF', round: 'SF', opponent: 2, theme: 1 },
+  { label: 'THE FINAL', short: 'F', round: 'F', opponent: 3, theme: 2 },
+];
+
+/** One stadium per cup round: sunset, floodlights, then the gold cup final. */
+export const THEMES = [
+  {
+    name: 'Sunset',
+    grassA: '#3d9e4d', grassB: '#379147',
+    stand: '#1a2233', standEdge: '#232f47',
+    accent: '#f2c94c', crowd: 1.0,
+  },
+  {
+    name: 'Floodlights',
+    grassA: '#2f8f43', grassB: '#2a833d',
+    stand: '#0e1420', standEdge: '#1c2942',
+    accent: '#8fd0ff', crowd: 1.15,
+  },
+  {
+    name: 'Cup Final',
+    grassA: '#43a854', grassB: '#3d9e4d',
+    stand: '#241a2e', standEdge: '#3a2a4a',
+    accent: '#f2c94c', crowd: 1.3,
   },
 ];
 
